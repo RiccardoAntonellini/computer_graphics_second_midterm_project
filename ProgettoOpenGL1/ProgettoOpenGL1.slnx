@@ -2,5 +2,5 @@
   <Configurations>
     <Platform Name="x64" />
   </Configurations>
-  <Project Path="ProgettoOpenGL1.vcxproj" />
+  <Project Path="ProgettoOpenGL1.vcxproj" Id="c62cb195-98c2-47be-ad60-73466ae8afa4" />
 </Solution>

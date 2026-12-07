@@ -1,2 +1,0 @@
-Cartella per gli header del progetto (.h/.hpp).
-Puoi eliminare questo promemoria dopo avere aggiunto i file.
