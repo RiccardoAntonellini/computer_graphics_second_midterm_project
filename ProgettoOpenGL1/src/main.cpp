@@ -22,6 +22,16 @@ namespace {
         std::cerr << "GLFW errore " << code << ": " << description << '\n';
     }
 
+    /// Q/E ruotano la ruota del timone (disattivati se la GUI usa la tastiera).
+    void updateHelm(GLFWwindow* window, Scene& scene, Helm& helm, float dt) {
+        float turn = 0.0f;
+        if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) turn += 1.0f;
+        if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) turn -= 1.0f;
+        if (turn != 0.0f)
+            setHelmAngle(scene, helm,
+                helm.angleDeg + turn * GaleoneConfig::kHelmTurnSpeed * dt);
+    }
+
     /**
      * Costruisce la scena ed esegue il ciclo principale.
      * Tutte le risorse OpenGL vivono in questa funzione: sono distrutte all'uscita,
@@ -37,10 +47,15 @@ namespace {
         InputController input;
         GuiLayer gui(window);
 
-        // Geometria condivisa: un solo cubo, istanziato con scale diverse.
-        const std::size_t cube = scene.addGeometry(ShapeGenerator::cube());
-        BuildContext context{ scene, textures, collisions, cube };
-        buildGaleone(context);
+        // Geometrie condivise: create una volta, istanziate con scale diverse.
+        const SharedGeometry geo{
+            scene.addGeometry(ShapeGenerator::cube()),
+            scene.addGeometry(ShapeGenerator::cylinder()),
+            scene.addGeometry(ShapeGenerator::torus()),
+            scene.addGeometry(ShapeGenerator::sphere())
+        };
+        BuildContext context{ scene, textures, collisions, geo };
+        GaleoneState galeone = buildGaleone(context);
 
         camera.fovDegrees = 60.0f;
         camera.setPose(GaleoneConfig::kStartPosition,
@@ -65,10 +80,13 @@ namespace {
             gui.handleShortcuts(window, renderer);
 
             input.update(window, camera, collisions, dt);
+            if (!gui.wantsKeyboard()) updateHelm(window, scene, galeone.helm, dt);
+
             if (input.consumeReset()) {
                 camera.setPose(GaleoneConfig::kStartPosition,
                     GaleoneConfig::kStartYaw, GaleoneConfig::kStartPitch);
                 renderer.resetSettings();
+                setHelmAngle(scene, galeone.helm, 0.0f);
             }
 
             // Viewport e aspect ratio seguono il ridimensionamento della finestra.

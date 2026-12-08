@@ -16,8 +16,6 @@ namespace {
 GuiLayer::GuiLayer(GLFWwindow* window) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr;
     ImGui::StyleColorsDark();
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 330 core");
@@ -70,7 +68,7 @@ void GuiLayer::handleShortcuts(GLFWwindow* window, Renderer& renderer) {
 void GuiLayer::draw(Renderer& renderer, bool mouseLookActive,
     const glm::vec3& cameraPosition) {
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(390.0f, 660.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(390.0f, 680.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowBgAlpha(0.85f);
     ImGui::Begin("Galeone - Controlli");
 
@@ -80,6 +78,7 @@ void GuiLayer::draw(Renderer& renderer, bool mouseLookActive,
     ImGui::BulletText("Mouse: orientamento della vista");
     ImGui::BulletText("TAB: rilascia/riprende il cursore (per usare il pannello)");
     ImGui::BulletText("R: ripristina la visita   ESC: esci");
+    ImGui::BulletText("Q/E: gira la ruota del timone");
     ImGui::BulletText("1/2/3: Flat/Gouraud/Phong   B: Phong/Blinn-Phong");
     ImGui::BulletText("L: illuminazione on/off   T: texture on/off");
     if (mouseLookActive)

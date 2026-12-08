@@ -8,11 +8,7 @@ namespace {
     constexpr float kMaxStep = 0.1f;
 }
 
-void CollisionWorld::add(const AABB& box) {
-    boxes_.push_back(box);
-}
-
-void CollisionWorld::addInstance(const Scene& scene, std::size_t objectIndex,
+AABB computeInstanceBounds(const Scene& scene, std::size_t objectIndex,
     std::size_t partIndex) {
     const Instance& part = scene.object(objectIndex).instances.at(partIndex);
     const Geometry& geometry = scene.geometry(part.geometryIndex);
@@ -32,12 +28,38 @@ void CollisionWorld::addInstance(const Scene& scene, std::size_t objectIndex,
         box.min = glm::min(box.min, p);
         box.max = glm::max(box.max, p);
     }
+    return box;
+}
+
+AABB computeObjectBounds(const Scene& scene, std::size_t objectIndex) {
+    const std::size_t count = scene.object(objectIndex).instances.size();
+    if (count == 0) return AABB{};
+
+    AABB result = computeInstanceBounds(scene, objectIndex, 0);
+    for (std::size_t p = 1; p < count; ++p) {
+        const AABB b = computeInstanceBounds(scene, objectIndex, p);
+        result.min = glm::min(result.min, b.min);
+        result.max = glm::max(result.max, b.max);
+    }
+    return result;
+}
+
+void CollisionWorld::add(const AABB& box) {
     boxes_.push_back(box);
+}
+
+void CollisionWorld::addInstance(const Scene& scene, std::size_t objectIndex,
+    std::size_t partIndex) {
+    boxes_.push_back(computeInstanceBounds(scene, objectIndex, partIndex));
 }
 
 void CollisionWorld::addObject(const Scene& scene, std::size_t objectIndex) {
     const std::size_t count = scene.object(objectIndex).instances.size();
     for (std::size_t p = 0; p < count; ++p) addInstance(scene, objectIndex, p);
+}
+
+void CollisionWorld::addBounds(const Scene& scene, std::size_t objectIndex) {
+    boxes_.push_back(computeObjectBounds(scene, objectIndex));
 }
 
 bool CollisionWorld::intersects(const glm::vec3& eye, const CameraBody& body) const {
