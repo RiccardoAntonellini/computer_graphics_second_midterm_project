@@ -62,6 +62,7 @@ Materials loadMaterials(TextureLibrary& textures) {
     using namespace GaleoneConfig;
     const std::shared_ptr<Texture2D> wood = loadTexture(textures, kDeckTexture);
     const std::shared_ptr<Texture2D> water = loadTexture(textures, kSeaTexture);
+    const std::shared_ptr<Texture2D> waterNormal = loadTexture(textures, kSeaNormalTexture);
 
     Materials m;
 
@@ -95,11 +96,16 @@ Materials loadMaterials(TextureLibrary& textures) {
     m.crate.specular = 0.15f;
     m.crate.shininess = 10.0f;
 
+    // Mare: texture colore + normal map che scorrono. Il riflesso e' marcato
+    // perche' le normali perturbate fanno brillare le onde sotto le due luci.
     m.sea.color = glm::vec3(1.0f);
-    m.sea.specular = 0.3f;
-    m.sea.shininess = 40.0f;
+    m.sea.specular = 0.6f;
+    m.sea.shininess = 90.0f;
     m.sea.texture = water;
-    m.sea.tiling = glm::vec2(60.0f);
+    m.sea.tiling = glm::vec2(kSeaTiling);
+    m.sea.normalTexture = waterNormal;
+    m.sea.normalStrength = kSeaNormalStrength;
+    m.sea.scroll = kSeaScroll;
 
     // Legno scuro e chiaro del timone e degli alberi: opachi.
     m.woodDark.color = glm::vec3(0.32f, 0.20f, 0.10f);
@@ -134,7 +140,14 @@ void applyPaint(Instance& instance, const Paint& paint) {
     if (paint.texture) {
         instance.material.useTexture = true;
         instance.material.diffuseTexture = paint.texture;
-        instance.material.uvTiling = paint.tiling;
+    }
+    // Tiling e scorrimento valgono sia per la texture sia per la normal map.
+    instance.material.uvTiling = paint.tiling;
+    instance.material.uvScroll = paint.scroll;
+    if (paint.normalTexture) {
+        instance.material.useNormalMap = true;
+        instance.material.normalTexture = paint.normalTexture;
+        instance.material.normalStrength = paint.normalStrength;
     }
 }
 

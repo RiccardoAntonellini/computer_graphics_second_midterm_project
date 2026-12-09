@@ -54,7 +54,7 @@ l'applicazione in modo regolare. L'applicazione non crea file `.ini`.
 | 1 / 2 / 3 | shading Flat / Gouraud / Phong |
 | B | alterna Phong e Blinn-Phong |
 | L | illuminazione on/off |
-| T | texture on/off |
+| T | texture on/off (comprese le normal map) |
 | R | ripristina camera, luci, modalità di rendering e timone |
 | ESC | esce dal programma |
 
@@ -87,7 +87,8 @@ attivazione, **tre slider distinti X, Y, Z**, colore e intensità.
 | Campana (OBJ) | `models/Bell.obj` | CGTrader, "Golden Bell": https://www.cgtrader.com/free-3d-models/architectural/decoration/golden-bell-89c7c3ea-037c-442e-9868-e22bee58f496 | CGTrader Royalty Free License (No AI) |
 | Skybox (6 facce PNG 1024x1024) | `textures/skybox/px,nx,py,ny,pz,nz.png` | Poly Haven, HDRI "Wasteland Clouds (Pure Sky)": https://polyhaven.com/a/wasteland_clouds_puresky | CC0 |
 | Texture ponte | `textures/grey-cement.jpg` | PROVVISORIA, da sostituire con il legno scelto | DA COMPILARE |
-| Texture mare | `textures/texture_mare.jpg` | PROVVISORIA, da sostituire | DA COMPILARE |
+| Texture mare | `textures/water.jpg` | Cadhatch, "Seamless Water Textures": https://www.cadhatch.com/seamless-water-textures | Royalty Free (come indicato sul sito; la pagina non riporta il testo della licenza) |
+| Normal map mare | `textures/water_normal.jpg` | Cadhatch, stessa pagina della texture del mare | Royalty Free (come sopra) |
 
 Lavorazione dello skybox: l'immagine equirettangolare è stata corretta nell'esposizione con GIMP e
 convertita in sei facce con lo strumento online Matheowis, poi rinominate `px, nx, py, ny, pz, nz`

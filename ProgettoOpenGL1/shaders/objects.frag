@@ -31,6 +31,13 @@ uniform int uUseTexture;
 uniform sampler2D uDiffuseTexture;
 uniform vec2 uUvTiling;
 
+// Normal map e animazione (usate solo da materiali come il mare).
+uniform int uUseNormalMap;
+uniform sampler2D uNormalTexture;
+uniform float uNormalStrength;
+uniform vec2 uUvScroll;     // unita' di tiling al secondo
+uniform float uTime;        // secondi
+
 
 // ============================================================
 // 3. ILLUMINAZIONE
@@ -87,6 +94,39 @@ void computeLighting(vec3 N, vec3 P, out vec3 diffuse, out vec3 specular)
 }
 
 
+// Normal mapping: restituisce la normale (mondo) perturbata dal rilievo.
+// N: normale geometrica interpolata e normalizzata.
+vec3 perturbNormal(vec3 N)
+{
+    // Due strati dello stesso rilievo: scala e direzione di scorrimento diverse
+    // fanno cadere la ripetizione della texture in punti sempre diversi.
+    vec2 uvA = vUV * uUvTiling + uUvScroll * uTime;
+    vec2 uvB = vUV * uUvTiling * 0.63 - uUvScroll.yx * 0.7 * uTime + vec2(0.37, 0.11);
+
+    // La normal map codifica la pendenza in [0,1]: si riporta in [-1,1].
+    vec2 slopeA = texture(uNormalTexture, uvA).xy * 2.0 - 1.0;
+    vec2 slopeB = texture(uNormalTexture, uvB).xy * 2.0 - 1.0;
+
+    // Normale nello spazio tangente (z = "su" rispetto alla superficie).
+    vec3 nTangent = normalize(vec3((slopeA + slopeB) * uNormalStrength, 1.0));
+
+    // Frame tangente (T, B, N) ricavato dalle derivate di posizione e UV,
+    // senza bisogno di tangenti nei vertici (metodo di Schuler).
+    vec3 dp1 = dFdx(vWorldPosition);
+    vec3 dp2 = dFdy(vWorldPosition);
+    vec2 duv1 = dFdx(vUV);
+    vec2 duv2 = dFdy(vUV);
+    vec3 dp2perp = cross(dp2, N);
+    vec3 dp1perp = cross(N, dp1);
+    vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+    vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+    float invMax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
+
+    // Dallo spazio tangente al mondo.
+    return normalize(mat3(T * invMax, B * invMax, N) * nTangent);
+}
+
+
 void main()
 {
     // A. Colore di base: uniforme oppure interpolato dai vertici,
@@ -96,9 +136,9 @@ void main()
         : vertexColor;
     base.rgb *= uDiffuseColor;
 
-    // B. Texture con ripetizione (tiling) delle coordinate UV.
+    // B. Texture con ripetizione (tiling) e scorrimento delle coordinate UV.
     if (uUseTexture != 0)
-        base *= texture(uDiffuseTexture, vUV * uUvTiling);
+        base *= texture(uDiffuseTexture, vUV * uUvTiling + uUvScroll * uTime);
 
     // C. Materiale non illuminato.
     if (uLighting == 0)
@@ -125,10 +165,15 @@ void main()
         {
             // FLAT: normale di faccia dalle derivate della posizione mondo.
             // L'illuminazione resta per frammento, ma con normale costante
-            // su tutto il triangolo.
+            // su tutto il triangolo. La normal map non si applica.
             N = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
             if (dot(N, normalize(vNormal)) < 0.0)
                 N = -N;
+        }
+        else if (uUseNormalMap != 0)
+        {
+            // PHONG + normal map: la normale e' perturbata per frammento.
+            N = perturbNormal(N);
         }
 
         computeLighting(N, vWorldPosition, diffuse, specular);

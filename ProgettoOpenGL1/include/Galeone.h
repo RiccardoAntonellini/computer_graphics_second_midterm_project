@@ -11,11 +11,17 @@
 /// Costanti del galeone (metri) e risorse. Si modificano solo qui.
 namespace GaleoneConfig {
     constexpr const char* kDeckTexture = "textures/grey-cement.jpg";   // provvisoria
-    constexpr const char* kSeaTexture = "textures/texture_mare.jpg";  // provvisoria
+
+    // Mare: texture colore, normal map e animazione.
+    constexpr const char* kSeaTexture = "textures/water.jpg";
+    constexpr const char* kSeaNormalTexture = "textures/water_normal.jpg";
+    constexpr float kSeaTiling = 80.0f;          ///< ripetizioni lungo i 400 m del piano
+    constexpr float kSeaNormalStrength = 1.0f;   ///< rilievo; negativo = pendenze invertite
+    const glm::vec2 kSeaScroll(0.02f, 0.008f);   ///< scorrimento (tile al secondo)
 
     // Modelli OBJ: il .mtl e le texture stanno nella stessa cartella dell'OBJ.
-    constexpr const char* kBarrelModel = "models/Barrel.obj";    // da adattare
-    constexpr const char* kBellModel = "models/Bell.obj";   // da adattare
+    constexpr const char* kBarrelModel = "models/Barrel.obj";
+    constexpr const char* kBellModel = "models/Bell.obj";
 
     // Ponte (il livello su cui si cammina, superficie a y = 0).
     constexpr float kDeckHalfLength = 13.0f;  // meta' lunghezza (asse Z)
@@ -88,6 +94,10 @@ struct Paint {
     float shininess = 8.0f;
     std::shared_ptr<Texture2D> texture;
     glm::vec2 tiling{ 1.0f };
+    // Opzionali: normal map e scorrimento delle UV (mare).
+    std::shared_ptr<Texture2D> normalTexture;
+    float normalStrength = 1.0f;
+    glm::vec2 scroll{ 0.0f };
 };
 
 /// Preset di materiali, caricati una sola volta e riusati da tutte le sezioni.

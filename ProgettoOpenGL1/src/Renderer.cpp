@@ -1,6 +1,7 @@
 #include "Renderer.h"
 #include "Texture2D.h"
 #include <glad/glad.h>
+#include <GLFW/glfw3.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <string>
 
@@ -57,7 +58,9 @@ void Renderer::draw(const Scene& scene, const Camera& camera, float aspect,
     shader_.setMatrix("uView", camera.view());
     shader_.setMatrix("uProjection", projection);
     shader_.setVec3("uCameraPosition", camera.position);
-    shader_.setInt("uDiffuseTexture", 0);
+    shader_.setInt("uDiffuseTexture", 0);   // unita' 0: texture diffusa
+    shader_.setInt("uNormalTexture", 2);    // unita' 2: normal map (la 1 e' dello skybox)
+    shader_.setFloat("uTime", static_cast<float>(glfwGetTime()));
     uploadLighting();
 
     glPolygonMode(GL_FRONT_AND_BACK, wireframe ? GL_LINE : GL_FILL);
@@ -90,6 +93,18 @@ void Renderer::draw(const Scene& scene, const Camera& camera, float aspect,
             shader_.setInt("uLighting",
                 (m.lighting && settings.lightingEnabled) ? 1 : 0);
             shader_.setVec2("uUvTiling", m.uvTiling);
+            shader_.setVec2("uUvScroll", m.uvScroll);
+
+            // Normal map: legata al comando "texture" (tasto T).
+            // Si applica solo in shading Phong (vedi objects.frag).
+            const bool normalMapped = settings.texturesEnabled && m.useNormalMap &&
+                static_cast<bool>(m.normalTexture);
+            shader_.setInt("uUseNormalMap", normalMapped ? 1 : 0);
+            if (normalMapped) {
+                shader_.setFloat("uNormalStrength", m.normalStrength);
+                m.normalTexture->bind(2);
+            }
+
             const bool textured = settings.texturesEnabled && m.useTexture &&
                 static_cast<bool>(m.diffuseTexture);
             shader_.setInt("uUseTexture", textured ? 1 : 0);
@@ -131,6 +146,7 @@ void Renderer::draw(const Scene& scene, const Camera& camera, float aspect,
         shader_.setInt("uUseUniformColor", 1);
         shader_.setInt("uUseTexture", 0);
         shader_.setInt("uLighting", 0);
+        shader_.setVec2("uUvScroll", glm::vec2(0.0f));
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, 0);
         for (const Light& light : lights) {
