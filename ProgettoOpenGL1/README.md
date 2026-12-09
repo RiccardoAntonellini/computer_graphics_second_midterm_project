@@ -1,4 +1,4 @@
-# Galeone - Visita del ponte (Computer Graphics, Progetto midterm 2)
+# Galeone - Visita del ponte (Computer Graphics, Progetto 02)
 
 Applicazione C++/OpenGL 3.3 core per esplorare in prima persona il ponte di un galeone,
 con collisioni, due luci regolabili, shading Flat/Gouraud/Phong, Phong/Blinn-Phong,
@@ -11,33 +11,35 @@ texture 2D, cubemap e modelli OBJ.
 
 - Windows 11, Visual Studio con workload "Sviluppo di applicazioni desktop con C++" (progetto `ProgettoOpenGL1.vcxproj`).
 - Scheda grafica con supporto OpenGL 3.3 core.
-- Librerie esterne (già incluse nella cartella `dependencies_GL_GLFW`, tranne GLM):
+- Librerie esterne:
 
-| Libreria | Uso |
-|---|---|
-| GLFW 3 | finestra, contesto OpenGL, input |
-| GLAD | caricamento delle funzioni OpenGL |
-| GLM | matematica (vettori, matrici) - solo header |
-| Dear ImGui | pannello di controllo |
-| stb_image | caricamento di texture e facce della cubemap |
-| Assimp (vc142, `assimp-vc142-mt.dll`) | importazione dei modelli OBJ/MTL |
+| Libreria | Uso | Come è fornita |
+|---|---|---|
+| GLFW 3 | finestra, contesto OpenGL, input | `dependencies_GL_GLFW` |
+| GLAD | caricamento delle funzioni OpenGL | `dependencies_GL_GLFW` |
+| Dear ImGui | pannello di controllo | `dependencies_GL_GLFW/ImGui` |
+| stb_image | caricamento di texture e facce della cubemap | `dependencies_GL_GLFW/include` |
+| Assimp (vc142) | importazione dei modelli OBJ/MTL | `dependencies_GL_GLFW` (header e .lib); DLL nella cartella principale |
+| GLM | matematica (vettori, matrici), solo header | pacchetto **NuGet** `glm` |
 
-> DA VERIFICARE: indicare qui come viene fornito GLM (cartella del progetto, NuGet o percorso di include del progetto).
+GLM è installato con NuGet (`Install-Package glm`). Alla prima compilazione Visual Studio ripristina
+il pacchetto da solo: serve una connessione a internet, a meno che la cartella `packages` sia già
+presente accanto alla soluzione.
 
 ## Compilazione ed esecuzione
 
 1. Aprire `ProgettoOpenGL1.slnx` in Visual Studio.
-2. Selezionare la configurazione `Debug` o `Release` (x64) e compilare.
+2. Selezionare la configurazione `Debug` o `Release` (x64) e compilare (ripristino NuGet automatico).
 3. Verificare che la **Working Directory** del progetto sia `$(ProjectDir)`
-   (Proprietà progetto > Debug > Working Directory). Shader, texture e modelli sono caricati con
-   percorsi **relativi** (`shaders/`, `textures/`, `models/`).
-4. `assimp-vc142-mt.dll` (Release) o `assimp-vc142-mtd.dll` (Debug), da `dependencies_GL_GLFW/bin`,
-   deve trovarsi accanto all'eseguibile.
-5. Avviare con F5 (oppure lanciare l'eseguibile dalla cartella del progetto).
+   (Proprietà progetto > Debug > Working Directory, valore predefinito). Shader, texture e modelli sono
+   caricati con percorsi **relativi** (`shaders/`, `textures/`, `models/`).
+4. Le DLL di Assimp, `assimp-vc142-mtd.dll` (Debug) e `assimp-vc142-mt.dll` (Release), si trovano nella
+   cartella principale del progetto, accanto al file `.sln`.
+5. Avviare con F5.
 
 Se uno shader, una texture o un modello non viene trovato, il programma stampa un messaggio sulla
 console: una texture o un OBJ mancante viene saltato, uno shader mancante o errato chiude
-l'applicazione in modo regolare.
+l'applicazione in modo regolare. L'applicazione non crea file `.ini`.
 
 ## Comandi
 
@@ -67,6 +69,7 @@ attivazione, **tre slider distinti X, Y, Z**, colore e intensità.
 | `Scene.h/.cpp` | `Scene`, `Object`, `Instance`, `Transform`: gerarchia e matrici mondo |
 | `Geometry.h/.cpp`, `MeshData.h`, `ShapeGenerator.*` | geometrie (VAO/VBO/EBO) e primitive procedurali |
 | `ObjLoader.*` | importazione OBJ/MTL con Assimp |
+| `Texture2D.*`, `TextureLibrary.*` | texture 2D e cache delle texture |
 | `Renderer.*`, `Shader.*` | disegno, luci, uniform |
 | `Skybox.h` | cubemap e sfondo |
 | `Camera.*`, `InputController.*` | camera in prima persona, input, spettatore |
@@ -75,15 +78,13 @@ attivazione, **tre slider distinti X, Y, Z**, colore e intensità.
 | `GuiLayer.*` | interfaccia ImGui |
 | `shaders/objects.vert/.frag`, `skybox.vert/.frag` | shader GLSL 3.3 |
 
-I file `Picker`, `ViewportManager`, `GeneraAmbiente`, `TextureLibrary` (usato) e simili del template
-non utilizzati dalla visita possono essere esclusi dal progetto.
-
 ## Risorse, provenienza e licenze
 
 | Risorsa | File | Provenienza | Licenza |
 |---|---|---|---|
-| Barile (OBJ) | `models/Barrel.obj` | DA COMPILARE (sito/autore, link) | DA COMPILARE |
-| Campana (OBJ) | `models/Bell.obj` | DA COMPILARE (sito/autore, link) | DA COMPILARE |
+| Barile (OBJ) | `models/Barrel.obj` | CGTrader, "Old Barrel": https://www.cgtrader.com/free-3d-models/industrial/other/old-barrel-eca6dd6d-ce43-40e1-896a-0374041f459a | CGTrader Royalty Free License (No AI) |
+| Texture del barile | `models/barrel_texture.jpg` | CGTrader, pacchetto texture gratuito di "Old Barrel" (stessa pagina del modello); `Free_barrel_color.tga` convertita in JPG | CGTrader Royalty Free License (No AI) |
+| Campana (OBJ) | `models/Bell.obj` | CGTrader, "Golden Bell": https://www.cgtrader.com/free-3d-models/architectural/decoration/golden-bell-89c7c3ea-037c-442e-9868-e22bee58f496 | CGTrader Royalty Free License (No AI) |
 | Skybox (6 facce PNG 1024x1024) | `textures/skybox/px,nx,py,ny,pz,nz.png` | Poly Haven, HDRI "Wasteland Clouds (Pure Sky)": https://polyhaven.com/a/wasteland_clouds_puresky | CC0 |
 | Texture ponte | `textures/grey-cement.jpg` | PROVVISORIA, da sostituire con il legno scelto | DA COMPILARE |
 | Texture mare | `textures/texture_mare.jpg` | PROVVISORIA, da sostituire | DA COMPILARE |
