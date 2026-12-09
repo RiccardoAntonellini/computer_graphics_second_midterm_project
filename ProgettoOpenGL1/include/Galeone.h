@@ -17,18 +17,60 @@ namespace GaleoneConfig {
     constexpr const char* kBarrelModel = "models/Barrel.obj";    // da adattare
     constexpr const char* kBellModel = "models/Bell.obj";   // da adattare
 
-    constexpr float kDeckHalfLength = 11.0f;  // meta' lunghezza (asse Z)
+    // Ponte (il livello su cui si cammina, superficie a y = 0).
+    constexpr float kDeckHalfLength = 13.0f;  // meta' lunghezza (asse Z)
     constexpr float kDeckHalfWidth = 4.0f;   // meta' larghezza (asse X)
-    constexpr float kDeckThickness = 0.2f;   // la superficie e' a y = 0
+    constexpr float kDeckThickness = 0.2f;
     constexpr float kWallThickness = 0.3f;
     constexpr float kWallHeight = 1.0f;
 
-    /// false: niente piano di mare (si vede solo il cubemap).
-    constexpr bool kShowSea = true;
+    // Scafo: gradoni sotto il ponte, ognuno piu' stretto del precedente.
+    constexpr int   kHullLevels = 3;
+    constexpr float kHullLevelHeight = 0.8f;
+    constexpr float kHullShrink = 0.85f;       // riduzione di x e z a ogni gradone
+    constexpr float kHullFirstScaleX = 0.88f;  // primo gradone rispetto al ponte
+    constexpr float kHullFirstScaleZ = 0.92f;
+
+    // Castello di prua e cassero.
+    constexpr int   kCastleLevels = 2;
+    constexpr float kCastleLevelHeight = 0.8f;
+    constexpr float kCastleDepth = 3.0f;       // lunghezza lungo Z
+    constexpr float kCastleShrink = 0.8f;
+
+    // Bompresso: pezzi in fila verso prua (-Z).
+    constexpr int   kBowspritPieces = 4;
+    constexpr float kBowspritHeight = 1.3f;    // quota dell'asse
+    constexpr float kBowspritStartZ = -(kDeckHalfLength - 1.0f);
+    constexpr float kBowspritLength = 2.2f;    // lunghezza del primo pezzo
+    constexpr float kBowspritThickness = 0.35f;
+
+    // Alberi: pezzi sovrapposti, piu' sottili e piu' corti verso l'alto.
+    constexpr int   kMastPieces = 4;
+    constexpr float kMastBaseHeight = 2.5f;    // altezza del primo pezzo
+    constexpr float kMastThickness = 0.35f;
+    constexpr float kAftMastZ = 2.0f;        // albero di poppa (vela quadra)
+    constexpr float kForeMastZ = -7.0f;        // albero di prua (vela triangolare)
 
     // Timone: posizione della base sul ponte e velocita' della ruota.
     const glm::vec3 kHelmPosition(0.0f, 0.0f, 5.0f);
     constexpr float kHelmTurnSpeed = 90.0f;   // gradi al secondo (tasti Q/E)
+
+    // Supporto della campana (a destra del timone).
+    const glm::vec3 kBellStandPosition(1.6f, 0.0f, 5.5f);
+    constexpr float kBellStandHeight = 1.7f;
+    constexpr float kBellHeight = 0.4f;
+
+    // Barili oltre al primo (x, z): le copie riusano la stessa geometria.
+    const glm::vec2 kExtraBarrels[] = {
+        glm::vec2(-3.0f,  8.4f), glm::vec2(3.0f,  8.4f), glm::vec2(3.0f,  3.0f),
+        glm::vec2(-3.0f, -8.2f), glm::vec2(3.0f, -8.2f), glm::vec2(-3.0f,  1.5f)
+    };
+    constexpr std::size_t kExtraBarrelCount = 6;
+
+    /// Quota della superficie del mare (sotto il ponte).
+    constexpr float kSeaTop = -2.2f;
+    /// false: niente piano di mare (si vede solo il cubemap).
+    constexpr bool kShowSea = true;
 
     // Posa iniziale della visita (usata anche dal reset).
     const glm::vec3 kStartPosition(0.0f, 1.7f, 8.0f);
@@ -52,21 +94,25 @@ struct Paint {
 struct Materials {
     Paint deck;
     Paint wall;
+    Paint hull;
+    Paint castle;
     Paint crate;
     Paint sea;
     Paint woodDark;
     Paint woodLight;
     Paint brass;
+    Paint sail;
 };
 
 /// Geometrie condivise: create una volta, istanziate con scale diverse.
 /// Convenzioni: cubo [-1,1]^3; cilindro r=1, y in [-1,1];
-/// toro R=1, r=0.35 attorno a Y; sfera r=1.
+/// toro R=1, r=0.35 attorno a Y; sfera r=1; piramide con base a y=0 (x,z in [-1,1]) e apice a y=1.
 struct SharedGeometry {
     std::size_t cube = 0;
     std::size_t cylinder = 0;
     std::size_t torus = 0;
     std::size_t sphere = 0;
+    std::size_t pyramid = 0;
 };
 
 /// Riferimenti condivisi dalle funzioni di costruzione.
@@ -127,11 +173,34 @@ std::size_t addSolid(BuildContext& ctx, const std::string& name,
  * Struttura a gradoni (semipiramide): ogni livello e' piu' stretto del precedente
  * (x e z scalati di `shrink`, 0 < shrink < 1) e poggia sul precedente.
  * Tutti i livelli hanno la stessa altezza (baseSize.y).
- * @param baseCenter centro del gradino inferiore
+ * @param baseCenter centro del gradino iniziale
+ * @param direction  +1 costruisce verso l'alto, -1 verso il basso
+ * @param solid      true: ogni gradino e' un ostacolo per la camera
  */
 void addStepPyramid(BuildContext& ctx, const std::string& name,
     const glm::vec3& baseCenter, const glm::vec3& baseSize,
-    int levels, float shrink, const Paint& paint);
+    int levels, float shrink, const Paint& paint,
+    float direction = 1.0f, bool solid = true);
+
+/**
+ * Pezzi in fila lungo un asse, ognuno con sezione e lunghezza ridotte
+ * (usata per bompresso e alberi).
+ * @param start       centro della faccia iniziale del primo pezzo
+ * @param axis        0 = X, 1 = Y, 2 = Z
+ * @param direction   +1 o -1 lungo l'asse
+ * @param size        dimensioni del primo pezzo (size[axis] = lunghezza)
+ * @return            punto finale dell'ultimo pezzo
+ */
+glm::vec3 addTaperedBeam(BuildContext& ctx, const std::string& name,
+    const glm::vec3& start, int axis, float direction,
+    glm::vec3 size, int count,
+    float crossShrink, float lengthShrink,
+    const Paint& paint, bool solid);
+
+/// Vela triangolare: piramide schiacciata. baseCenter = centro del lato inferiore.
+std::size_t addTriangleSail(BuildContext& ctx, const std::string& name,
+    const glm::vec3& baseCenter, float width, float height,
+    float thickness, const Paint& paint);
 
 /**
  * Carica un OBJ, lo orienta, lo scala all'altezza richiesta e lo appoggia sul ponte.
@@ -139,15 +208,25 @@ void addStepPyramid(BuildContext& ctx, const std::string& name,
  */
 std::size_t addModel(BuildContext& ctx, const ModelSpec& spec);
 
+/// Copia di un Object gia' piazzato (stesse Geometry), con il centro spostato in (x, z).
+std::size_t addModelCopy(BuildContext& ctx, std::size_t sourceObject,
+    const std::string& name, float x, float z, bool solid);
+
 /// Ruota la ruota del timone ricalcolando il TRS locale di barre e impugnature.
 void setHelmAngle(Scene& scene, Helm& helm, float angleDeg);
 
 // Sezioni del galeone: per aggiungerne una, nuova funzione e una riga in buildGaleone().
 void buildDeck(BuildContext& ctx, const Materials& m);
+void buildHull(BuildContext& ctx, const Materials& m);
 void buildBulwarks(BuildContext& ctx, const Materials& m);
+void buildCastles(BuildContext& ctx, const Materials& m);
 void buildCrates(BuildContext& ctx, const Materials& m);
 void buildSea(BuildContext& ctx, const Materials& m);
 Helm buildHelm(BuildContext& ctx, const Materials& m);
+void buildRudder(BuildContext& ctx, const Materials& m);
+void buildBellStand(BuildContext& ctx, const Materials& m);
+void buildBowsprit(BuildContext& ctx, const Materials& m);
+void buildMasts(BuildContext& ctx, const Materials& m);
 void buildModels(BuildContext& ctx);
 
 /// Costruisce l'intero ponte e restituisce lo stato degli elementi animati.

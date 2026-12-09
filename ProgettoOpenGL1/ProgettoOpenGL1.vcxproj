@@ -254,6 +254,7 @@
     <None Include="dependencies_GL_GLFW\lib\assimp-vc142-mtd.lib" />
     <None Include="dependencies_GL_GLFW\lib\glfw3.lib" />
     <None Include="packages.config" />
+    <None Include="README.md" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="packages\glm.1.0.3\build\native\glm.targets" Condition="Exists('packages\glm.1.0.3\build\native\glm.targets')" />

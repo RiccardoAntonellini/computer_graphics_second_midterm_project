@@ -66,9 +66,9 @@ void GuiLayer::handleShortcuts(GLFWwindow* window, Renderer& renderer) {
 }
 
 void GuiLayer::draw(Renderer& renderer, bool mouseLookActive,
-    const glm::vec3& cameraPosition) {
+    const glm::vec3& cameraPosition, bool spectator) {
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(390.0f, 680.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(390.0f, 720.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowBgAlpha(0.85f);
     ImGui::Begin("Galeone - Controlli");
 
@@ -76,6 +76,8 @@ void GuiLayer::draw(Renderer& renderer, bool mouseLookActive,
     ImGui::SeparatorText("Comandi");
     ImGui::BulletText("W A S D: movimento (Shift = corsa)");
     ImGui::BulletText("Mouse: orientamento della vista");
+    ImGui::BulletText("F: modalita' spettatore (volo libero)");
+    ImGui::BulletText("Spettatore: Spazio sale, Ctrl scende, Shift veloce");
     ImGui::BulletText("TAB: rilascia/riprende il cursore (per usare il pannello)");
     ImGui::BulletText("R: ripristina la visita   ESC: esci");
     ImGui::BulletText("Q/E: gira la ruota del timone");
@@ -83,6 +85,8 @@ void GuiLayer::draw(Renderer& renderer, bool mouseLookActive,
     ImGui::BulletText("L: illuminazione on/off   T: texture on/off");
     if (mouseLookActive)
         ImGui::TextDisabled("Cursore catturato: premere TAB per cliccare il pannello.");
+    ImGui::Text("Modalita': %s",
+        spectator ? "SPETTATORE (senza collisioni)" : "camminata");
     ImGui::Text("Camera: %.2f, %.2f, %.2f   FPS: %.0f",
         cameraPosition.x, cameraPosition.y, cameraPosition.z,
         ImGui::GetIO().Framerate);

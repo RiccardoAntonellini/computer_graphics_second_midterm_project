@@ -52,7 +52,8 @@ namespace {
             scene.addGeometry(ShapeGenerator::cube()),
             scene.addGeometry(ShapeGenerator::cylinder()),
             scene.addGeometry(ShapeGenerator::torus()),
-            scene.addGeometry(ShapeGenerator::sphere())
+            scene.addGeometry(ShapeGenerator::sphere()),
+            scene.addGeometry(ShapeGenerator::pyramid())
         };
         BuildContext context{ scene, textures, collisions, geo };
         GaleoneState galeone = buildGaleone(context);
@@ -83,6 +84,7 @@ namespace {
             if (!gui.wantsKeyboard()) updateHelm(window, scene, galeone.helm, dt);
 
             if (input.consumeReset()) {
+                input.leaveSpectator(camera);
                 camera.setPose(GaleoneConfig::kStartPosition,
                     GaleoneConfig::kStartYaw, GaleoneConfig::kStartPitch);
                 renderer.resetSettings();
@@ -98,7 +100,8 @@ namespace {
                 static_cast<float>(width) / static_cast<float>(height),
                 false, false, -1);
 
-            gui.draw(renderer, input.mouseLookActive(), camera.position);
+            gui.draw(renderer, input.mouseLookActive(), camera.position,
+                input.spectatorActive());
             gui.render();
             glfwSwapBuffers(window);
         }

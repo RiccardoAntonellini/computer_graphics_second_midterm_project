@@ -77,6 +77,20 @@ Materials loadMaterials(TextureLibrary& textures) {
     m.wall.texture = wood;
     m.wall.tiling = glm::vec2(1.0f);
 
+    // Scafo: legno scuro, texture ripetuta per non stirarla sulle facce lunghe.
+    m.hull.color = glm::vec3(0.45f, 0.32f, 0.20f);
+    m.hull.specular = 0.08f;
+    m.hull.shininess = 10.0f;
+    m.hull.texture = wood;
+    m.hull.tiling = glm::vec2(2.0f, 6.0f);
+
+    // Castello di prua e cassero.
+    m.castle.color = glm::vec3(0.60f, 0.45f, 0.30f);
+    m.castle.specular = 0.1f;
+    m.castle.shininess = 8.0f;
+    m.castle.texture = wood;
+    m.castle.tiling = glm::vec2(4.0f, 1.0f);
+
     m.crate.color = glm::vec3(0.55f, 0.38f, 0.22f);
     m.crate.specular = 0.15f;
     m.crate.shininess = 10.0f;
@@ -87,7 +101,7 @@ Materials loadMaterials(TextureLibrary& textures) {
     m.sea.texture = water;
     m.sea.tiling = glm::vec2(60.0f);
 
-    // Legno scuro e chiaro del timone: opachi.
+    // Legno scuro e chiaro del timone e degli alberi: opachi.
     m.woodDark.color = glm::vec3(0.32f, 0.20f, 0.10f);
     m.woodDark.specular = 0.08f;
     m.woodDark.shininess = 12.0f;
@@ -102,6 +116,11 @@ Materials loadMaterials(TextureLibrary& textures) {
     m.brass.color = glm::vec3(0.85f, 0.64f, 0.22f);
     m.brass.specular = 0.9f;
     m.brass.shininess = 80.0f;
+
+    // Vele: bianche e quasi opache.
+    m.sail.color = glm::vec3(0.96f, 0.95f, 0.90f);
+    m.sail.specular = 0.02f;
+    m.sail.shininess = 4.0f;
 
     return m;
 }
@@ -153,15 +172,54 @@ std::size_t addSolid(BuildContext& ctx, const std::string& name,
 
 void addStepPyramid(BuildContext& ctx, const std::string& name,
     const glm::vec3& baseCenter, const glm::vec3& baseSize,
-    int levels, float shrink, const Paint& paint) {
+    int levels, float shrink, const Paint& paint,
+    float direction, bool solid) {
     glm::vec3 center = baseCenter;
     glm::vec3 size = baseSize;
     for (int i = 0; i < levels; ++i) {
-        addSolid(ctx, name + " " + std::to_string(i + 1), center, size, paint);
-        center.y += size.y;   // il livello successivo poggia sul precedente
+        const std::string levelName = name + " " + std::to_string(i + 1);
+        if (solid) addSolid(ctx, levelName, center, size, paint);
+        else       addDecor(ctx, levelName, center, size, paint);
+        center.y += direction * size.y;   // il livello successivo poggia sul precedente
         size.x *= shrink;
         size.z *= shrink;
     }
+}
+
+glm::vec3 addTaperedBeam(BuildContext& ctx, const std::string& name,
+    const glm::vec3& start, int axis, float direction,
+    glm::vec3 size, int count,
+    float crossShrink, float lengthShrink,
+    const Paint& paint, bool solid) {
+    glm::vec3 end = start;
+    for (int i = 0; i < count; ++i) {
+        // Il pezzo parte da `end` e si estende per size[axis] lungo la direzione.
+        glm::vec3 center = end;
+        center[axis] += direction * size[axis] * 0.5f;
+
+        const std::string pieceName = name + " " + std::to_string(i + 1);
+        if (solid) addSolid(ctx, pieceName, center, size, paint);
+        else       addDecor(ctx, pieceName, center, size, paint);
+
+        end[axis] += direction * size[axis];
+        // Il pezzo successivo e' piu' sottile (sezione) e un po' piu' corto.
+        for (int k = 0; k < 3; ++k)
+            size[k] *= (k == axis) ? lengthShrink : crossShrink;
+    }
+    return end;
+}
+
+std::size_t addTriangleSail(BuildContext& ctx, const std::string& name,
+    const glm::vec3& baseCenter, float width, float height,
+    float thickness, const Paint& paint) {
+    // La piramide unitaria ha base a y = 0 (x, z in [-1,1]) e apice a y = 1:
+    // schiacciata in z e' un triangolo isoscele sottile.
+    const std::size_t id = ctx.scene.addObject(name);
+    const std::size_t part = addShapePart(ctx, id, ctx.geo.pyramid, name, paint);
+    ctx.scene.object(id).instances[part].setTRS(
+        baseCenter, glm::vec3(0.0f),
+        glm::vec3(width * 0.5f, height, thickness * 0.5f));
+    return id;
 }
 
 std::size_t addModel(BuildContext& ctx, const ModelSpec& spec) {
@@ -216,6 +274,26 @@ std::size_t addModel(BuildContext& ctx, const ModelSpec& spec) {
     return id;
 }
 
+std::size_t addModelCopy(BuildContext& ctx, std::size_t sourceObject,
+    const std::string& name, float x, float z, bool solid) {
+    Scene& scene = ctx.scene;
+
+    // duplicateObject copia l'Object: le Geometry restano condivise.
+    const std::size_t id = scene.duplicateObject(sourceObject);
+    Object& copy = scene.object(id);
+    copy.name = name;
+
+    // Sposta la copia in modo che il centro dei bounds cada in (x, z).
+    const AABB bounds = computeObjectBounds(scene, id);
+    const glm::vec3 center = 0.5f * (bounds.min + bounds.max);
+    copy.position.x += x - center.x;
+    copy.position.z += z - center.z;
+    copy.updateModelMatrix();
+
+    if (solid) ctx.collisions.addBounds(scene, id);
+    return id;
+}
+
 void setHelmAngle(Scene& scene, Helm& helm, float angleDeg) {
     if (helm.object == kNoObject) return;
     helm.angleDeg = std::fmod(angleDeg, 360.0f);
@@ -229,6 +307,18 @@ void buildDeck(BuildContext& ctx, const Materials& m) {
         glm::vec3(0.0f, -kDeckThickness * 0.5f, 0.0f),
         glm::vec3(2 * kDeckHalfWidth, kDeckThickness, 2 * kDeckHalfLength),
         m.deck);
+}
+
+void buildHull(BuildContext& ctx, const Materials& m) {
+    using namespace GaleoneConfig;
+    // Semipiramide rovesciata: il primo gradone sta subito sotto il ponte,
+    // poi ogni gradone e' piu' stretto del precedente (direzione -1, non collidabile).
+    const glm::vec3 size(2 * kDeckHalfWidth * kHullFirstScaleX,
+        kHullLevelHeight,
+        2 * kDeckHalfLength * kHullFirstScaleZ);
+    const glm::vec3 center(0.0f, -kDeckThickness - kHullLevelHeight * 0.5f, 0.0f);
+    addStepPyramid(ctx, "Scafo", center, size, kHullLevels, kHullShrink,
+        m.hull, -1.0f, false);
 }
 
 void buildBulwarks(BuildContext& ctx, const Materials& m) {
@@ -248,14 +338,30 @@ void buildBulwarks(BuildContext& ctx, const Materials& m) {
         glm::vec3(endWidth, kWallHeight, kWallThickness), m.wall);
 }
 
+void buildCastles(BuildContext& ctx, const Materials& m) {
+    using namespace GaleoneConfig;
+    // Due semipiramidi (verso l'alto) alle estremita' del ponte, dentro le murate.
+    // La camera ha quota fissa: sono ostacoli, non si salgono.
+    const float width = 2 * kDeckHalfWidth - 2 * kWallThickness;
+    const float centerZ = kDeckHalfLength - kWallThickness - kCastleDepth * 0.5f;
+    const glm::vec3 size(width, kCastleLevelHeight, kCastleDepth);
+    const float centerY = kCastleLevelHeight * 0.5f;
+
+    addStepPyramid(ctx, "Cassero", glm::vec3(0.0f, centerY, centerZ), size,
+        kCastleLevels, kCastleShrink, m.castle);
+    addStepPyramid(ctx, "Castello di prua", glm::vec3(0.0f, centerY, -centerZ), size,
+        kCastleLevels, kCastleShrink, m.castle);
+}
+
 void buildCrates(BuildContext& ctx, const Materials& m) {
     addSolid(ctx, "Cassa grande", glm::vec3(-1.5f, 0.5f, -3.0f), glm::vec3(1.0f), m.crate);
     addSolid(ctx, "Cassa piccola", glm::vec3(1.8f, 0.3f, 1.0f), glm::vec3(0.6f), m.crate);
 }
 
 void buildSea(BuildContext& ctx, const Materials& m) {
-    // Decorativo: niente collisioni.
-    addDecor(ctx, "Mare", glm::vec3(0.0f, -3.0f, 0.0f),
+    using namespace GaleoneConfig;
+    // Decorativo: niente collisioni. Spessore 0.1, superficie a kSeaTop.
+    addDecor(ctx, "Mare", glm::vec3(0.0f, kSeaTop - 0.05f, 0.0f),
         glm::vec3(400.0f, 0.1f, 400.0f), m.sea);
 }
 
@@ -307,26 +413,104 @@ Helm buildHelm(BuildContext& ctx, const Materials& m) {
     return helm;
 }
 
+void buildRudder(BuildContext& ctx, const Materials& m) {
+    using namespace GaleoneConfig;
+    // Pala del timone: un'unica scatola appesa dietro la poppa, sottile in X.
+    // Decorativa: sta fuori dal ponte.
+    addDecor(ctx, "Pala del timone",
+        glm::vec3(0.0f, -1.0f, kDeckHalfLength + 0.2f),
+        glm::vec3(0.18f, 2.6f, 0.8f), m.woodDark);
+}
+
+void buildBellStand(BuildContext& ctx, const Materials& m) {
+    using namespace GaleoneConfig;
+    const glm::vec3& p = kBellStandPosition;
+
+    // Palo verticale strettissimo.
+    addSolid(ctx, "Palo campana",
+        glm::vec3(p.x, kBellStandHeight * 0.5f, p.z),
+        glm::vec3(0.08f, kBellStandHeight, 0.08f), m.woodDark);
+
+    // Traversino orizzontale corto, subito sopra il palo e sporgente verso il timone.
+    addSolid(ctx, "Traversino campana",
+        glm::vec3(p.x - 0.225f, kBellStandHeight + 0.04f, p.z),
+        glm::vec3(0.55f, 0.08f, 0.08f), m.woodDark);
+}
+
+void buildBowsprit(BuildContext& ctx, const Materials& m) {
+    using namespace GaleoneConfig;
+    // 4 pezzi in fila verso -Z, partendo dal castello di prua: ognuno piu' sottile
+    // (x0.8) e un po' piu' corto (x0.9) del precedente. Decorativo: fuori dal ponte.
+    addTaperedBeam(ctx, "Bompresso",
+        glm::vec3(0.0f, kBowspritHeight, kBowspritStartZ),
+        2, -1.0f,
+        glm::vec3(kBowspritThickness, kBowspritThickness, kBowspritLength),
+        kBowspritPieces, 0.8f, 0.9f, m.woodDark, false);
+}
+
+void buildMasts(BuildContext& ctx, const Materials& m) {
+    using namespace GaleoneConfig;
+    const glm::vec3 mastSize(kMastThickness, kMastBaseHeight, kMastThickness);
+
+    // Albero di poppa: stessa forma del bompresso ma in verticale, con vela quadra.
+    glm::vec3 top = addTaperedBeam(ctx, "Albero poppa",
+        glm::vec3(0.0f, 0.0f, kAftMastZ),
+        1, 1.0f, mastSize, kMastPieces, 0.8f, 0.9f,
+        m.woodDark, true);
+    const float sailTop = top.y - 1.0f;
+    const float sailHeight = 3.5f;
+    const float sailWidth = 5.0f;
+    const float sailZ = kAftMastZ + 0.25f;
+    addDecor(ctx, "Vela quadra",
+        glm::vec3(0.0f, sailTop - sailHeight * 0.5f, sailZ),
+        glm::vec3(sailWidth, sailHeight, 0.05f), m.sail);
+    addDecor(ctx, "Pennone",
+        glm::vec3(0.0f, sailTop, sailZ),
+        glm::vec3(sailWidth + 0.6f, 0.12f, 0.12f), m.woodLight);
+
+    // Albero di prua, con vela triangolare (piramide schiacciata).
+    top = addTaperedBeam(ctx, "Albero prua",
+        glm::vec3(0.0f, 0.0f, kForeMastZ),
+        1, 1.0f, mastSize, kMastPieces, 0.8f, 0.9f,
+        m.woodDark, true);
+    const float foreBase = 2.6f;                    // sopra la testa del visitatore
+    const float foreHeight = (top.y - 0.6f) - foreBase;
+    addTriangleSail(ctx, "Vela triangolare",
+        glm::vec3(0.0f, foreBase, kForeMastZ + 0.25f),
+        3.2f, foreHeight, 0.05f, m.sail);
+}
+
 void buildModels(BuildContext& ctx) {
     using namespace GaleoneConfig;
 
     // Barile: materiale preso interamente dal .mtl.
     const ModelSpec barrel{
-        kBarrelModel, "Barile",
+        kBarrelModel, "Barile 1",
         glm::vec3(2.6f, 0.0f, -4.5f), 0.9f,
         glm::vec3(0.0f), true,
         false, 0.0f, 0.0f
     };
 
-    // Campana: colore dal .mtl, riflesso forzato a ottone lucido per il confronto Phong/Blinn-Phong.
+    // Campana: appesa sotto il traversino del supporto. Colore dal .mtl,
+    // riflesso forzato a ottone lucido per il confronto Phong/Blinn-Phong.
     const ModelSpec bell{
         kBellModel, "Campana",
-        glm::vec3(-2.4f, 0.0f, -6.0f), 0.7f,
+        glm::vec3(kBellStandPosition.x - 0.3f, kBellStandHeight - kBellHeight,
+                  kBellStandPosition.z),
+        kBellHeight,
         glm::vec3(0.0f), true,
         true, 1.0f, 90.0f
     };
 
-    addModel(ctx, barrel);
+    // Il file OBJ del barile e' letto una volta sola: gli altri sono copie
+    // che condividono le stesse Geometry.
+    const std::size_t first = addModel(ctx, barrel);
+    if (first != kNoObject) {
+        for (std::size_t i = 0; i < kExtraBarrelCount; ++i)
+            addModelCopy(ctx, first, "Barile " + std::to_string(i + 2),
+                kExtraBarrels[i].x, kExtraBarrels[i].y, true);
+    }
+
     addModel(ctx, bell);
 }
 
@@ -335,14 +519,16 @@ GaleoneState buildGaleone(BuildContext& ctx) {
     GaleoneState state;
 
     buildDeck(ctx, m);
+    buildHull(ctx, m);
     buildBulwarks(ctx, m);
+    buildCastles(ctx, m);
     buildCrates(ctx, m);
     state.helm = buildHelm(ctx, m);
+    buildRudder(ctx, m);
+    buildBellStand(ctx, m);
+    buildBowsprit(ctx, m);
+    buildMasts(ctx, m);
     buildModels(ctx);
     if (GaleoneConfig::kShowSea) buildSea(ctx, m);
-
-    // Esempio di estensione: un cassero a gradoni a poppa, 3 livelli.
-    // addStepPyramid(ctx, "Cassero", glm::vec3(0.0f, 0.25f, 9.0f),
-    //                glm::vec3(6.0f, 0.5f, 3.0f), 3, 0.7f, m.wall);
     return state;
 }

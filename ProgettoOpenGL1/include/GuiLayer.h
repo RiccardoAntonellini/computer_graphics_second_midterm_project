@@ -25,7 +25,8 @@ public:
     void handleShortcuts(GLFWwindow* window, Renderer& renderer);
 
     /// Costruisce il pannello (tra beginFrame() e render()).
-    void draw(Renderer& renderer, bool mouseLookActive, const glm::vec3& cameraPosition);
+    void draw(Renderer& renderer, bool mouseLookActive,
+        const glm::vec3& cameraPosition, bool spectator);
 
     void render();
 
