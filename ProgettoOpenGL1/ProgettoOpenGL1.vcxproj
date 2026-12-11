@@ -85,6 +85,13 @@
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="config.h" />
+    <ClInclude Include="GaleoneBuilder.h" />
+    <ClInclude Include="GaleoneHelm.h" />
+    <ClInclude Include="GaleoneMaterials.h" />
+    <ClInclude Include="GaleoneSea.h" />
+    <ClInclude Include="GaleoneSections.h" />
+    <ClInclude Include="GaleoneTypes.h" />
     <ClInclude Include="include\Camera.h" />
     <ClInclude Include="include\Collision.h" />
     <ClInclude Include="include\Galeone.h" />
@@ -114,6 +121,11 @@
     <ClCompile Include="dependencies_GL_GLFW\ImGui\imgui_widgets.cpp" />
     <ClCompile Include="dependencies_GL_GLFW\ImGui\imgui_impl_glfw.cpp" />
     <ClCompile Include="dependencies_GL_GLFW\ImGui\imgui_impl_opengl3.cpp" />
+    <ClCompile Include="GaleoneBuilder.cpp" />
+    <ClCompile Include="GaleoneHelm.cpp" />
+    <ClCompile Include="GaleoneMaterials.cpp" />
+    <ClCompile Include="GaleoneSea.cpp" />
+    <ClCompile Include="GaleoneSections.cpp" />
     <ClCompile Include="src\Camera.cpp" />
     <ClCompile Include="src\Collision.cpp" />
     <ClCompile Include="src\Galeone.cpp" />

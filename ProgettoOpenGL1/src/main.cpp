@@ -29,7 +29,7 @@ namespace {
         if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) turn -= 1.0f;
         if (turn != 0.0f)
             setHelmAngle(scene, helm,
-                helm.angleDeg + turn * GaleoneConfig::kHelmTurnSpeed * dt);
+                helm.angleDeg + turn * GaleoneConfig::Helm::kTurnSpeed * dt);
     }
 
     /**
@@ -59,8 +59,8 @@ namespace {
         GaleoneState galeone = buildGaleone(context);
 
         camera.fovDegrees = 60.0f;
-        camera.setPose(GaleoneConfig::kStartPosition,
-            GaleoneConfig::kStartYaw, GaleoneConfig::kStartPitch);
+        camera.setPose(GaleoneConfig::Camera::kStartPosition,
+            GaleoneConfig::Camera::kStartYaw, GaleoneConfig::Camera::kStartPitch);
         input.init(window);
 
         std::cout << "Ostacoli di collisione: " << collisions.size() << '\n';
@@ -85,8 +85,8 @@ namespace {
 
             if (input.consumeReset()) {
                 input.leaveSpectator(camera);
-                camera.setPose(GaleoneConfig::kStartPosition,
-                    GaleoneConfig::kStartYaw, GaleoneConfig::kStartPitch);
+                camera.setPose(GaleoneConfig::Camera::kStartPosition,
+                    GaleoneConfig::Camera::kStartYaw, GaleoneConfig::Camera::kStartPitch);
                 renderer.resetSettings();
                 setHelmAngle(scene, galeone.helm, 0.0f);
             }
